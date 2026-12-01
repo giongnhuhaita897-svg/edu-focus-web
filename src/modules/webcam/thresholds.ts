@@ -141,3 +141,46 @@ export const HAND_LANDMARKER_ASSETS = {
   cdnModelPath:
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
 } as const;
+
+// ============================================================================
+// Tab 2: Giám sát Tập thể dục & Đếm nhịp AI (MediaPipe PoseLandmarker Lite)
+// ============================================================================
+
+export const POSE_LANDMARKER_ASSETS = {
+  /** Đường dẫn mô hình Pose nhẹ nhất nội bộ trong public/models/ */
+  localModelPath: "/models/pose_landmarker_lite.task",
+  /** Đường dẫn mô hình Pose CDN dự phòng (y hệt cách làm với FACE_LANDMARKER_ASSETS) */
+  cdnModelPath:
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+} as const;
+
+export interface ExercisePhaseThresholds {
+  /** Phải đạt ngưỡng này mới tính là "đỉnh động tác" */
+  peak: number;
+  /** Phải hạ về dưới ngưỡng này mới tính là "vị trí nghỉ" (+1 nhịp) */
+  rest: number;
+  /** Chặn trên của vùng đỉnh (vd: dang tay ngang vai thì không giơ quá cao) */
+  peakMax?: number;
+}
+
+/**
+ * Cơ chế 2 ngưỡng Hysteresis cho 3 bài tập (nhóm có thể tinh chỉnh trực tiếp tại đây).
+ * - overhead_reach / shoulder_stretch: góc nâng tay so với phương thẳng đứng hướng xuống
+ *   (0° = buông thẳng, 90° = ngang vai, 180° = thẳng lên trời)
+ * - squat: 180° - góc gối (đứng thẳng ≈ 0, squat sâu ≈ 90)
+ * - squat_fallback: webcam laptop chỉ thấy từ thắt lưng lên → dùng độ hạ toạ độ Y của
+ *   2 vai so với lúc đứng thẳng ban đầu, chia cho bề rộng vai
+ */
+export const EXERCISE_THRESHOLDS = {
+  overhead_reach: { peak: 150, rest: 50 },
+  shoulder_stretch: { peak: 75, rest: 30, peakMax: 125 },
+  squat: { peak: 80, rest: 20 },
+  squat_fallback: { peak: 0.35, rest: 0.12 },
+} satisfies Record<string, ExercisePhaseThresholds>;
+
+/** overhead_reach: khuỷu tay phải duỗi tương đối thẳng khi vươn cao qua đầu */
+export const EXERCISE_ELBOW_STRAIGHT_MIN_DEG = 140;
+/** Bỏ qua khớp có độ tin cậy (visibility) thấp hơn ngưỡng này */
+export const EXERCISE_MIN_LANDMARK_VISIBILITY = 0.5;
+/** Squat dự phòng: hiệu chỉnh vị trí vai đứng thẳng trong 1 giây đầu */
+export const EXERCISE_SQUAT_CALIBRATION_MS = 1000;
