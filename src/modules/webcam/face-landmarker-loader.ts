@@ -135,7 +135,7 @@ async function isLocalAssetAvailable(url: string): Promise<boolean> {
   }
 }
 
-async function resolveWasmRoot(): Promise<string> {
+export async function resolveWasmRoot(): Promise<string> {
   const hasLocalWasm = await isLocalAssetAvailable(
     `${FACE_LANDMARKER_ASSETS.localWasmRoot}/vision_wasm_internal.js`
   );
