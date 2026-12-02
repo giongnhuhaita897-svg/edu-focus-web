@@ -81,14 +81,16 @@ export function WebcamPlaceholder() {
     window.addEventListener(STATE_CHANGE_EVENT, refresh);
     return () => window.removeEventListener(STATE_CHANGE_EVENT, refresh);
   }, []);
-useEffect(() => {
-  const params = parseFocusQuery(
-    new URLSearchParams(query.toString())
-  );
+  const queryString = query?.toString() ?? "";
 
-  setActiveTab(params.tab);
-  setSelectedPreset(params.preset);
-}, [query]);
+  useEffect(() => {
+    const params = parseFocusQuery(
+      new URLSearchParams(queryString)
+    );
+
+    setActiveTab(params.tab);
+    setSelectedPreset(params.preset);
+  }, [queryString]);
   const currentPreset = POMODORO_PRESETS[selectedPreset];
   const currentExercise =
     WEBCAM_EXERCISES.find((e) => e.id === selectedExercise) ??
