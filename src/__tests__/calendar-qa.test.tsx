@@ -18,8 +18,10 @@ import { analyzeStudentProgress, generateMentorResponse } from "@/modules/ai-tut
 import type { ScheduleEvent } from "@/types/database";
 import { POST as postAIMentor } from "@/app/api/ai-mentor/route";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/calendar" }));
-
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/calendar",
+  useSearchParams: () => new URLSearchParams(),
+}));
 const event = (overrides: Partial<ScheduleEvent> = {}): ScheduleEvent => ({
   id: "evt-a",
   title: "Toán học",
