@@ -22,6 +22,7 @@ import {
   type PoseLandmark,
 } from "@/modules/webcam/exercise-tracker";
 import { POSE_LANDMARKER_ASSETS } from "@/modules/webcam/thresholds";
+import type { PoseFrame } from "@/modules/webcam/stretch-pose-checks";
 
 export interface ExerciseCameraPanelProps {
   exercise: ExerciseType;
@@ -38,10 +39,15 @@ export interface ExerciseCameraPanelProps {
   breakMinutes: number;
   /** false khi Tab 2 đang ẩn → tự tắt camera để không tranh camera với Tab 1 */
   active?: boolean;
+  /** Nhận từng khung hình khớp xương (dùng cho giãn cơ có camera) */
+  onPoseFrame?: (frame: PoseFrame) => void;
+  /** true khi đang giãn cơ: vẫn vẽ khung xương nhưng KHÔNG đếm nhịp (tránh đếm nhầm động tác giãn) */
+  countingPaused?: boolean;
 }
 
 const ACCENT_OK = "#10B981";
 const ACCENT_WARN = "#F59E0B";
+const PAUSED_FEEDBACK = "Đang giãn cơ: tạm dừng đếm nhịp";
 const SKELETON_JOINTS = new Set<number>(POSE_CONNECTIONS.flat());
 
 async function isAssetAvailable(url: string): Promise<boolean> {
@@ -143,6 +149,8 @@ export function ExerciseCameraPanel({
   privacyMode,
   breakMinutes,
   active = true,
+  onPoseFrame,
+  countingPaused = false,
 }: ExerciseCameraPanelProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -159,6 +167,8 @@ export function ExerciseCameraPanel({
   const repsRef = useRef(reps);
   const onRepsChangeRef = useRef(onRepsChange);
   const onTargetReachedRef = useRef(onTargetReached);
+  const onPoseFrameRef = useRef(onPoseFrame);
+  const pausedRef = useRef(countingPaused);
   const reachedRef = useRef(false);
 
   const [running, setRunning] = useState(false);
@@ -179,6 +189,8 @@ export function ExerciseCameraPanel({
   useEffect(() => {
     onRepsChangeRef.current = onRepsChange;
     onTargetReachedRef.current = onTargetReached;
+    onPoseFrameRef.current = onPoseFrame;
+    pausedRef.current = countingPaused;
   });
 
   // Đổi bài tập / mục tiêu → bộ đếm mới (sạch trạng thái Hysteresis)
@@ -288,25 +300,40 @@ export function ExerciseCameraPanel({
         landmarker.detectForVideo(video, now)
       );
       const lms = (out.landmarks[0] as PoseLandmark[] | undefined) ?? null;
-      const res = trackerRef.current.update(
-        lms,
-        video.videoWidth,
-        video.videoHeight,
-        now
-      );
+      onPoseFrameRef.current?.({
+        landmarks: lms,
+        width: video.videoWidth,
+        height: video.videoHeight,
+      });
+      if (pausedRef.current) {
+        const seen = lms !== null;
+        setHud((prev) =>
+          prev.feedback === PAUSED_FEEDBACK && prev.tracking === seen
+            ? prev
+            : { feedback: PAUSED_FEEDBACK, tracking: seen, phase: "rest" }
+        );
+        draw(lms, seen);
+      } else {
+        const res = trackerRef.current.update(
+          lms,
+          video.videoWidth,
+          video.videoHeight,
+          now
+        );
 
-      if (res.event === "rep") {
-        repsRef.current += 1;
-        onRepsChangeRef.current(repsRef.current);
+        if (res.event === "rep") {
+          repsRef.current += 1;
+          onRepsChangeRef.current(repsRef.current);
+        }
+        setHud((prev) =>
+          prev.feedback === res.feedback &&
+          prev.tracking === res.tracking &&
+          prev.phase === res.phase
+            ? prev
+            : { feedback: res.feedback, tracking: res.tracking, phase: res.phase }
+        );
+        draw(lms, res.tracking);
       }
-      setHud((prev) =>
-        prev.feedback === res.feedback &&
-        prev.tracking === res.tracking &&
-        prev.phase === res.phase
-          ? prev
-          : { feedback: res.feedback, tracking: res.tracking, phase: res.phase }
-      );
-      draw(lms, res.tracking);
     }
     rafRef.current = requestAnimationFrame(loop);
   }, [draw]);
