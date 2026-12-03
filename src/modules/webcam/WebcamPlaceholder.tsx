@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { parseFocusQuery } from "@/modules/analytics/pomodoro-query";
@@ -28,6 +28,8 @@ import {
 import { CameraPrivacyMode } from "@/modules/webcam/face-canvas-renderer";
 import { StudyFocusCameraPanel } from "@/modules/webcam/StudyFocusCameraPanel";
 import { ExerciseCameraPanel } from "@/modules/webcam/ExerciseCameraPanel";
+import { PostWorkoutStretchPanel } from "@/modules/webcam/PostWorkoutStretchPanel";
+import type { PoseFrame } from "@/modules/webcam/stretch-pose-checks";
 
 interface ExerciseOption {
   id: ExerciseType;
@@ -74,6 +76,11 @@ export function WebcamPlaceholder() {
     useState<CameraPrivacyMode>("skeleton_only");
   const [currentReps, setCurrentReps] = useState<number>(0);
   const [sessionBanner, setSessionBanner] = useState<string>("");
+  const [stretchSession, setStretchSession] = useState<{
+    exercise: ExerciseType;
+    id: number;
+  } | null>(null);
+  const poseListenerRef = useRef<((frame: PoseFrame) => void) | null>(null);
 
   useEffect(() => {
     const refresh = () => setDbState(loadAppState());
@@ -107,6 +114,7 @@ export function WebcamPlaceholder() {
     });
     setDbState(next);
     setCurrentReps(0);
+    setStretchSession({ exercise: selectedExercise, id: Date.now() });
     setSessionBanner(
       `Đã lưu phiên vận động "${currentExercise.name}" (+${repsToSave} nhịp tập) vào hồ sơ kỷ luật!`
     );
@@ -321,6 +329,8 @@ export function WebcamPlaceholder() {
               privacyMode={privacyMode}
               breakMinutes={currentPreset.breakMinutes}
               active={activeTab === "exercise_break"}
+              onPoseFrame={(frame) => poseListenerRef.current?.(frame)}
+              countingPaused={stretchSession !== null}
             />
 
             {/* Thanh điều khiển đếm thử & lưu phiên tập vào hồ sơ */}
@@ -352,6 +362,17 @@ export function WebcamPlaceholder() {
                 <span>Lưu phiên vận động vào Hồ sơ</span>
               </button>
             </div>
+            {stretchSession && (
+              <PostWorkoutStretchPanel
+                key={stretchSession.id}
+                exercise={stretchSession.exercise}
+                exerciseName={
+                  WEBCAM_EXERCISES.find((e) => e.id === stretchSession.exercise)?.name ?? ""
+                }
+                poseListenerRef={poseListenerRef}
+                onClose={() => setStretchSession(null)}
+              />
+            )}
           </div>
 
           {/* Danh sách bài tập dễ nhận diện và đếm chuẩn */}
